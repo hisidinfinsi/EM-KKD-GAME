@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>İSG Güvenlik Uzmanı Oyunu</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <style>
+        @keyframes fadeInUp { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+        .animate-fade-in-up { animation: fadeInUp 0.3s ease-out forwards; }
+        .equipped-item:hover .remove-btn { opacity: 1; }
+    </style>
+</head>
+<body class="bg-slate-50 min-h-screen p-4 md:p-8 font-sans text-slate-800">
+
+    <div id="game-container" class="max-w-5xl mx-auto">
+        </div>
+
+    <script>
+        // Veri ve Senaryolar (Senin kodundan alındı)
+        const allItems = [
+            { id: "baret", name: "Baret", icon: "👷", desc: "Baş bölgesini darbelere karşı korur." },
+            { id: "gozluk", name: "Koruyucu Gözlük", icon: "🥽", desc: "Gözleri toz, çapak ve kimyasallardan korur." },
+            { id: "yelek", name: "Reflektörlü Yelek", icon: "🦺", desc: "Görünürlüğü artırır." },
+            { id: "eldiven", name: "İş Eldiveni", icon: "🧤", desc: "Elleri kesik, yanık ve kimyasallardan korur." },
+            { id: "bot", name: "Çelik Burunlu Bot", icon: "🥾", desc: "Ayakları ağır cisim düşmesine karşı korur." },
+            { id: "onluk", name: "Koruyucu Önlük", icon: "🥼", desc: "Vücudu kimyasal veya ısı sıçramalarından korur." },
+            { id: "maske", name: "Solunum Maskesi", icon: "😷", desc: "Zararlı toz ve gazların solunmasını engeller." },
+            { id: "kulaklik", name: "Kulak Koruyucu", icon: "🎧", desc: "Yüksek sese karşı işitme kaybını önler." },
+            { id: "yuz_siperi", name: "Yüz Siperliği", icon: "🛡️", desc: "Tüm yüzü kıvılcım ve sıçramalara karşı korur." },
+            { id: "emniyet_kemeri", name: "Emniyet Kemeri", icon: "🧗", desc: "Yüksekte çalışma sırasında düşmeyi önler." },
+            { id: "izole_eldiven", name: "Yalıtkan Eldiven", icon: "⚡", desc: "Elektrik akımına karşı koruma sağlar." },
+            { id: "tulum", name: "Koruyucu Tulum", icon: "🧑‍🚀", desc: "Tüm vücudu tehlikeli toz ve maddelerden izole eder." }
+        ];
+
+        const scenarios = [
+            { id: 1, title: "İnşaat Sahası", description: "İşçimiz yapımı devam eden bir binanın iskelesinde çalışacak. Yukarıdan malzeme düşme riski, zeminde çiviler ve etrafta iş makineleri var.", requiredItems: ["baret", "yelek", "eldiven", "bot"], theme: "bg-orange-100", icon: "🏗️" },
+            { id: 2, title: "Kimya Laboratuvarı", description: "İşçimiz asidik solüsyonları karıştıracak. Sıçrama ve zehirli gaz çıkışı riski bulunuyor.", requiredItems: ["gozluk", "onluk", "eldiven", "maske"], theme: "bg-blue-100", icon: "🧪" },
+            { id: 3, title: "Ağır Metal Fabrikası", description: "İşçimiz dev pres makinelerinin olduğu çok gürültülü bir alanda, ağır metal parçaları taşıyacak.", requiredItems: ["kulaklik", "baret", "bot", "eldiven", "yelek"], theme: "bg-slate-200", icon: "🏭" },
+            { id: 6, title: "Elektrik Panosu Bakımı", description: "İşçimiz yüksek gerilim hattına bağlı bir ana dağıtım panosunda bakım yapacaktır.", requiredItems: ["izole_eldiven", "baret", "bot", "gozluk"], theme: "bg-yellow-100", icon: "⚡" }
+            // ... Diğer senaryolar buraya eklenebilir
+        ];
+
+        let state = {
+            currentIndex: 0,
+            equipped: [],
+            feedback: null,
+            score: 0,
+            gameOver: false
+        };
+
+        function render() {
+            const container = document.getElementById('game-container');
+            const scene = scenarios[state.currentIndex];
+
+            if (state.gameOver || !scene) {
+                container.innerHTML = `
+                    <div class="bg-white p-8 rounded-2xl shadow-xl max-w-md mx-auto text-center animate-fade-in-up">
+                        <h1 class="text-3xl font-bold mb-4">TEBRİKLER! 🏆</h1>
+                        <p class="mb-6 text-slate-600">İSG uzmanlık eğitimini başarıyla tamamladın.</p>
+                        <div class="bg-indigo-50 p-4 rounded-xl mb-6 font-bold text-2xl text-indigo-600">Puan: ${state.score}</div>
+                        <button onclick="restart()" class="w-full bg-indigo-600 text-white py-3 rounded-xl font-bold">YENİDEN BAŞLA</button>
+                    </div>`;
+                return;
+            }
+
+            container.innerHTML = `
+                <header class="flex justify-between items-center bg-white p-6 rounded-2xl shadow-sm mb-6 border border-slate-100">
+                    <div>
+                        <h1 class="text-2xl font-bold">GÜVENLİK UZMANI</h1>
+                        <p class="text-sm text-slate-500">Seviye ${state.currentIndex + 1} / ${scenarios.length}</p>
+                    </div>
+                    <div class="bg-indigo-50 px-6 py-2 rounded-xl font-bold text-indigo-700 text-lg">PUAN: ${state.score}</div>
+                </header>
+
+                <div class="grid md:grid-cols-2 gap-6">
+                    <div class="space-y-6">
+                        <div class="${scene.theme} p-6 rounded-2xl shadow-sm border border-black/5">
+                            <h2 class="text-xl font-bold mb-2">${scene.icon} ${scene.title}</h2>
+                            <p class="text-slate-700">${scene.description}</p>
+                        </div>
+
+                        <div class="bg-white p-6 rounded-2xl border-2 border-dashed border-slate-200 min-h-[250px]">
+                            <h3 class="font-bold mb-4">🧍 İşçinin Üzerindekiler</h3>
+                            <div class="flex flex-wrap gap-3">
+                                ${state.equipped.length === 0 ? '<p class="text-slate-400">Henüz ekipman seçilmedi...</p>' : 
+                                    state.equipped.map(id => {
+                                        const item = allItems.find(i => i.id === id);
+                                        return `<div class="bg-white border p-2 rounded-lg shadow-sm flex flex-col items-center w-20 relative equipped-item animate-fade-in-up">
+                                            <span class="text-2xl">${item.icon}</span>
+                                            <span class="text-[10px] text-center">${item.name}</span>
+                                            <button onclick="toggleItem('${item.id}')" class="absolute -top-1 -right-1 bg-red-500 text-white rounded-full w-4 h-4 text-[10px] flex items-center justify-center opacity-0 remove-btn">X</button>
+                                        </div>`;
+                                    }).join('')}
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="bg-white p-6 rounded-2xl shadow-sm border border-slate-100">
+                        <h3 class="font-bold mb-4">DONANIM DEPOSU</h3>
+                        <div class="grid grid-cols-3 gap-3">
+                            ${allItems.map(item => `
+                                <button onclick="toggleItem('${item.id}')" 
+                                    class="p-3 border-2 rounded-xl transition-all flex flex-col items-center gap-1 ${state.equipped.includes(item.id) ? 'border-indigo-500 bg-indigo-50' : 'border-slate-100 hover:border-indigo-200'}">
+                                    <span class="text-2xl">${item.icon}</span>
+                                    <span class="text-[11px] font-semibold">${item.name}</span>
+                                </button>
+                            `).join('')}
+                        </div>
+                        
+                        <div id="feedback-area" class="mt-6">
+                            ${state.feedback ? `<div class="p-4 rounded-xl mb-4 text-sm font-bold ${state.feedback.type === 'success' ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700'}">${state.feedback.message}</div>` : ''}
+                            ${state.feedback?.type === 'success' ? 
+                                `<button onclick="next()" class="w-full bg-green-500 text-white py-4 rounded-xl font-bold">SONRAKİ SENARYO ➔</button>` :
+                                `<button onclick="check()" class="w-full bg-slate-800 text-white py-4 rounded-xl font-bold">KONTROL ET</button>`
+                            }
+                        </div>
+                    </div>
+                </div>
+            `;
+        }
+
+        window.toggleItem = (id) => {
+            if (state.feedback?.type === 'success') return;
+            const index = state.equipped.indexOf(id);
+            if (index > -1) state.equipped.splice(index, 1);
+            else state.equipped.push(id);
+            state.feedback = null;
+            render();
+        };
+
+        window.check = () => {
+            const scene = scenarios[state.currentIndex];
+            const hasAll = scene.requiredItems.every(i => state.equipped.includes(i));
+            const noExtra = state.equipped.every(i => scene.requiredItems.includes(i));
+
+            if (hasAll && noExtra) {
+                state.feedback = { type: 'success', message: 'Tebrikler! İşçi tamamen güvende.' };
+                state.score += 100;
+            } else {
+                state.feedback = { type: 'error', message: 'Hatalı veya eksik ekipman! Riskleri tekrar düşün.' };
+            }
+            render();
+        };
+
+        window.next = () => {
+            state.currentIndex++;
+            state.equipped = [];
+            state.feedback = null;
+            if (state.currentIndex >= scenarios.length) state.gameOver = true;
+            render();
+        };
+
+        window.restart = () => {
+            state = { currentIndex: 0, equipped: [], feedback: null, score: 0, gameOver: false };
+            render();
+        };
+
+        render();
+    </script>
+</body>
+</html>
